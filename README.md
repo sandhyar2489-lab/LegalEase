@@ -136,11 +136,6 @@ docker run -p 8501:8501 --env-file .env legalease
 
 ---
 
-## 📝 Resume Line
-
-> *"Built LegalEase, a full-stack AI contract risk analyzer with user auth, persistent history, and Claude-powered clause analysis. Features signup/login, per-user contract storage, risk scoring (0–100), and an interactive Q&A chat — deployed publicly on Streamlit Cloud."*
-
----
 
 ## ⚠️ Disclaimer
 
