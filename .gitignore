@@ -1,0 +1,19 @@
+# Virtual Environment
+venv/
+.venv/
+
+# Environment variables
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Ignore generated application data
+data/history/*
+!data/history/.gitkeep
+
+data/uploads/*
+!data/uploads/.gitkeep
+
+data/users/users.json

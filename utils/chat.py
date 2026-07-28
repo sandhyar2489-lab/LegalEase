@@ -1,0 +1,93 @@
+"""
+Interactive Q&A about a contract — uses same LLM as analyzer (Gemini or Anthropic).
+"""
+
+import os
+from typing import List, Dict
+from dotenv import load_dotenv
+
+load_dotenv()
+
+SYSTEM = (
+    "You are LegalEase, a helpful legal contract assistant. "
+    "You have been given a contract. Answer questions about it in plain English, "
+    "as if explaining to a friend with no legal background. "
+    "Be direct and concise. Highlight any risks in your answer. "
+    "If the answer isn't clearly in the contract, say so honestly."
+)
+
+
+def _get_gemini_key() -> str:
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
+
+def _get_anthropic_key() -> str:
+    return os.getenv("ANTHROPIC_API_KEY", "").strip()
+
+
+def answer_question(question: str, contract_text: str, history: List[Dict], api_key: str = None) -> str:
+    """Answer a question about the contract, with conversation history context."""
+    try:
+        if _get_gemini_key():
+            return _gemini_chat(question, contract_text, history)
+        elif _get_anthropic_key():
+            return _anthropic_chat(question, contract_text, history)
+        else:
+            return "No API key found. Please add GEMINI_API_KEY or ANTHROPIC_API_KEY to your .env file."
+    except Exception as e:
+        return f"Sorry, I couldn't answer that right now. Error: {str(e)}"
+
+
+def _gemini_chat(question: str, contract_text: str, history: List[Dict]) -> str:
+    import google.generativeai as genai
+    genai.configure(api_key=_get_gemini_key())
+
+    model = genai.GenerativeModel(
+        model_name="gemini-2.5-flash",
+        system_instruction=SYSTEM,
+        generation_config={"temperature": 0.2, "max_output_tokens": 600}
+    )
+
+    # Build conversation history for Gemini
+    gemini_history = [
+        {
+            "role": "user",
+            "parts": [f"Here is the contract I need help with:\n\n---\n{contract_text[:6000]}\n---"]
+        },
+        {
+            "role": "model",
+            "parts": ["I've read the contract. Ask me anything and I'll explain it in plain English."]
+        }
+    ]
+
+    # Add previous chat turns
+    for msg in history[-6:]:  # last 3 exchanges
+        gemini_role = "user" if msg["role"] == "user" else "model"
+        gemini_history.append({"role": gemini_role, "parts": [msg["content"]]})
+
+    chat = model.start_chat(history=gemini_history)
+    response = chat.send_message(question)
+    return response.text.strip()
+
+
+def _anthropic_chat(question: str, contract_text: str, history: List[Dict]) -> str:
+    import anthropic
+    client = anthropic.Anthropic(api_key=_get_anthropic_key())
+
+    messages = [
+        {"role": "user", "content": f"Here is the contract:\n\n---\n{contract_text[:6000]}\n---\nAnswer my questions about it."},
+        {"role": "assistant", "content": "I've read the contract. Ask me anything and I'll explain it in plain English."}
+    ]
+
+    for msg in history[-6:]:
+        messages.append({"role": msg["role"], "content": msg["content"]})
+
+    messages.append({"role": "user", "content": question})
+
+    r = client.messages.create(
+        model="claude-haiku-4-5-20251001",
+        max_tokens=500,
+        system=SYSTEM,
+        messages=messages
+    )
+    return r.content[0].text.strip()

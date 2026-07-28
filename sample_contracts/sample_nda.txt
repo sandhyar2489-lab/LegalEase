@@ -1,0 +1,43 @@
+NON-DISCLOSURE AGREEMENT
+
+This Non-Disclosure Agreement ("Agreement") is entered into as of January 1, 2025, between TechCorp Inc. ("Company") and the undersigned party ("Recipient").
+
+1. CONFIDENTIAL INFORMATION
+The Company may disclose to Recipient certain confidential and proprietary information. "Confidential Information" means any and all information or data that has or could have commercial value. This includes technical data, trade secrets, know-how, research, product plans, products, services, customers, markets, software, developments, inventions, processes, formulas, technology, designs, engineering, marketing, finances, or other business information.
+
+2. NON-DISCLOSURE AND NON-USE OBLIGATIONS
+Recipient agrees to: (a) hold the Confidential Information in strict confidence; (b) not disclose it to any third parties; (c) not use it for any purpose except to evaluate a potential business relationship.
+
+3. TERM
+This Agreement shall remain in effect for FIFTEEN (15) YEARS from the date of disclosure. Recipient's obligations shall survive and continue after any expiration or termination.
+
+4. INTELLECTUAL PROPERTY ASSIGNMENT
+Any ideas, inventions, or works of authorship conceived by Recipient during the term of this Agreement and for TWO (2) YEARS thereafter, that relate in any way to the Company's business, shall be the sole and exclusive property of the Company. Recipient hereby irrevocably assigns to Company all rights, title, and interest worldwide.
+
+5. NON-COMPETE
+During the term and for THREE (3) YEARS following termination, Recipient agrees not to directly or indirectly engage in any business that competes with the Company anywhere in the world.
+
+6. UNLIMITED LIABILITY
+Recipient shall be liable for any and all damages arising from breach of this Agreement, with NO CAP or limitation on the total amount of damages.
+
+7. LIQUIDATED DAMAGES
+In the event of any breach, Recipient agrees to pay liquidated damages of $500,000 per occurrence, regardless of actual damages suffered.
+
+8. GOVERNING LAW
+This Agreement shall be governed by the laws of the State of Delaware. Any disputes shall be resolved exclusively in the courts of Delaware.
+
+9. MANDATORY ARBITRATION
+Any dispute shall be submitted to binding arbitration in Wilmington, Delaware. Recipient waives any right to a jury trial.
+
+10. AUTO-RENEWAL
+This Agreement shall automatically renew for successive one-year terms unless either party provides written notice at least 180 days before the end of the current term.
+
+11. UNILATERAL MODIFICATION
+The Company reserves the right to modify the terms of this Agreement at any time, with or without notice. Continued use of Confidential Information constitutes acceptance.
+
+IN WITNESS WHEREOF, the parties have executed this Agreement.
+
+TECHCORP INC.
+By: John Smith, CEO
+
+RECIPIENT SIGNATURE: ___________________________
