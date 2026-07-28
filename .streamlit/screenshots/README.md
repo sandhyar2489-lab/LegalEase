@@ -1,4 +1,4 @@
-##Heome page##
+##Home page##
 
 <img width="1672" height="941" alt="ChatGPT Image Jul 28, 2026, 12_37_43 PM" src="https://github.com/user-attachments/assets/91b5f6c9-658b-4a6e-8be5-2fc93f819be9" />
 
