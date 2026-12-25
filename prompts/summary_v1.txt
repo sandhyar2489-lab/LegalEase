@@ -1,0 +1,8 @@
+Write a 3-4 sentence plain English executive summary for someone about to sign a contract.
+Risk counts: High={high}, Medium={med}, Low={low}
+
+Key issues:
+{issues}
+
+Be direct and practical. Mention the most serious concerns first. No legal jargon and no Markdown.
+State only what the issues above say. Do not widen or change the scope of any clause.

@@ -6,6 +6,10 @@ import os
 from typing import List, Dict
 from dotenv import load_dotenv
 
+from utils.analyzer import MODEL
+from utils.prompts import load_prompt
+from utils.rag import retrieve
+
 load_dotenv()
 
 MAX_CONTRACT_CHARS = 100_000
@@ -41,35 +45,26 @@ def answer_question(question: str, contract_text: str, history: List[Dict], api_
 
 
 def _gemini_chat(question: str, contract_text: str, history: List[Dict]) -> str:
-    import google.generativeai as genai
-    genai.configure(api_key=_get_gemini_key())
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+    from langchain_google_genai import ChatGoogleGenerativeAI
 
-    model = genai.GenerativeModel(
-        model_name="gemini-3.5-flash-lite",
-        system_instruction=SYSTEM,
-        generation_config={"temperature": 0.2, "max_output_tokens": 600}
+    # Include the previous question so follow-ups like "and after that?" still find the right parts.
+    previous = [m["content"] for m in history if m["role"] == "user"][-1:]
+    try:
+        context = retrieve(contract_text, " ".join(previous + [question]), _get_gemini_key())
+    except Exception:
+        context = contract_text[:MAX_CONTRACT_CHARS]  # fall back to the whole contract
+
+    messages = [SystemMessage(content=load_prompt("chat_v1"))]
+    for msg in history[-6:]:
+        cls = HumanMessage if msg["role"] == "user" else AIMessage
+        messages.append(cls(content=msg["content"]))
+    messages.append(HumanMessage(content=f"Contract parts:\n{context}\n\nQuestion: {question}"))
+
+    llm = ChatGoogleGenerativeAI(
+        model=MODEL, google_api_key=_get_gemini_key(), temperature=0.2, max_output_tokens=2048, max_retries=2
     )
-
-    # Build conversation history for Gemini
-    gemini_history = [
-        {
-            "role": "user",
-            "parts": [f"Here is the contract I need help with:\n\n---\n{contract_text[:MAX_CONTRACT_CHARS]}\n---"]
-        },
-        {
-            "role": "model",
-            "parts": ["I've read the contract. Ask me anything and I'll explain it in plain English."]
-        }
-    ]
-
-    # Add previous chat turns
-    for msg in history[-6:]:  # last 3 exchanges
-        gemini_role = "user" if msg["role"] == "user" else "model"
-        gemini_history.append({"role": gemini_role, "parts": [msg["content"]]})
-
-    chat = model.start_chat(history=gemini_history)
-    response = chat.send_message(question)
-    return response.text.strip()
+    return str(llm.invoke(messages).text).strip()
 
 
 def _anthropic_chat(question: str, contract_text: str, history: List[Dict]) -> str:

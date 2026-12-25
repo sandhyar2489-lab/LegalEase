@@ -8,3 +8,7 @@ venv/
 data/history/*
 data/uploads/*
 data/users/*
+
+mlflow.db
+mlruns/
+mlartifacts/

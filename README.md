@@ -89,10 +89,15 @@ Streamlit App (app/main.py)
       ├── auth.py          → users stored in data/users/users.json
       │                       passwords hashed with bcrypt
       │
+      ├── graph.py         → LangGraph workflow: analyze → verify → summarize
+      ├── rag.py           → retrieves the relevant contract parts for chat
+      ├── prompts.py       → loads versioned prompts from prompts/
+      ├── tracking.py      → optional MLflow run tracking
+      │
       ├── pdf_parser.py    → PyMuPDF extracts text from PDF
       ├── chunker.py       → splits on clause boundaries (1500 char chunks, 150 overlap)
       │
-      ├── analyzer.py      → sends chunks to Gemini (gemini-3.5-flash-lite)
+      ├── analyzer.py      → calls Gemini (gemini-3.5-flash-lite) through LangChain
       │                       returns structured JSON findings
       │
       ├── risk_scorer.py   → high=25pts, medium=10pts, low=3pts → capped at 100
@@ -126,6 +131,16 @@ python -m pytest
 
 ---
 
+## 📈 MLflow tracking (optional)
+
+```bash
+pip install -r requirements-mlflow.txt
+# analyze a contract in the app, then:
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+---
+
 ## 🐳 Docker (optional)
 
 ```bash
@@ -137,7 +152,7 @@ docker run -p 8501:8501 --env-file .env legalease
 
 ## 🔭 Planned Enhancements (2R)
 
-- [ ] FAISS vector store for semantic clause search (RAG)
+- [ ] Persistent vector store (FAISS) for retrieval
 - [ ] Multi-document comparison side-by-side
 - [ ] Export risk report as PDF
 - [ ] Fine-tune a BERT classifier on labeled clauses

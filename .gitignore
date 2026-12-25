@@ -17,3 +17,7 @@ data/uploads/*
 !data/uploads/.gitkeep
 
 data/users/users.json
+
+mlflow.db
+mlruns/
+mlartifacts/
