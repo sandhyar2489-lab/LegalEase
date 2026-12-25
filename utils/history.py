@@ -58,6 +58,7 @@ def save_analysis(
     summary: str,
     risk_score: int,
     contract_text: str,
+    warnings: Optional[List[str]] = None,
 ) -> str:
     """
     Save a completed analysis to disk.
@@ -81,7 +82,8 @@ def save_analysis(
         "risk_score": risk_score,
         "summary": summary,
         "findings": findings,
-        "contract_text": contract_text[:20000],  # store first 20k chars
+        "contract_text": contract_text,
+        "warnings": warnings or [],
         "chat_history": [],
     }
 

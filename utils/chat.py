@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+MAX_CONTRACT_CHARS = 100_000
+
 SYSTEM = (
     "You are LegalEase, a helpful legal contract assistant. "
     "You have been given a contract. Answer questions about it in plain English, "
@@ -43,7 +45,7 @@ def _gemini_chat(question: str, contract_text: str, history: List[Dict]) -> str:
     genai.configure(api_key=_get_gemini_key())
 
     model = genai.GenerativeModel(
-        model_name="gemini-2.5-flash",
+        model_name="gemini-3.5-flash-lite",
         system_instruction=SYSTEM,
         generation_config={"temperature": 0.2, "max_output_tokens": 600}
     )
@@ -52,7 +54,7 @@ def _gemini_chat(question: str, contract_text: str, history: List[Dict]) -> str:
     gemini_history = [
         {
             "role": "user",
-            "parts": [f"Here is the contract I need help with:\n\n---\n{contract_text[:6000]}\n---"]
+            "parts": [f"Here is the contract I need help with:\n\n---\n{contract_text[:MAX_CONTRACT_CHARS]}\n---"]
         },
         {
             "role": "model",
@@ -75,7 +77,7 @@ def _anthropic_chat(question: str, contract_text: str, history: List[Dict]) -> s
     client = anthropic.Anthropic(api_key=_get_anthropic_key())
 
     messages = [
-        {"role": "user", "content": f"Here is the contract:\n\n---\n{contract_text[:6000]}\n---\nAnswer my questions about it."},
+        {"role": "user", "content": f"Here is the contract:\n\n---\n{contract_text[:MAX_CONTRACT_CHARS]}\n---\nAnswer my questions about it."},
         {"role": "assistant", "content": "I've read the contract. Ask me anything and I'll explain it in plain English."}
     ]
 

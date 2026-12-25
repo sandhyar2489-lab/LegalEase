@@ -7,10 +7,16 @@ Set ANTHROPIC_API_KEY in .env to use Claude as fallback.
 import json
 import re
 import os
+import time
 from typing import List, Dict
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Upper limit on sections per contract, to protect your API quota.
+MAX_CHUNKS = 40
+ATTEMPTS = 3
+RETRY_WAIT = 5  # seconds, multiplied by the attempt number
 
 SYSTEM_PROMPT = """You are LegalEase, an expert legal contract analyst. Your job is to identify risky, unfair, or unusual clauses and explain them to non-lawyers.
 
@@ -47,9 +53,14 @@ def _call_gemini(prompt: str, system: str) -> str:
     import google.generativeai as genai
     genai.configure(api_key=get_gemini_key())
     model = genai.GenerativeModel(
-        model_name="gemini-2.5-flash",
-        system_instruction=system,
-        generation_config={"temperature": 0.1, "max_output_tokens": 2048}
+        model_name="gemini-3.5-flash-lite",
+        system_instruction=system or None,
+        generation_config={
+            "temperature": 0.1,
+            "max_output_tokens": 8192,
+            # Ask for strict JSON when analyzing clauses; the summary stays plain text.
+            "response_mime_type": "application/json" if system == SYSTEM_PROMPT else "text/plain",
+        }
     )
     response = model.generate_content(prompt)
     return response.text.strip()
@@ -95,11 +106,30 @@ def _extract_json(raw: str) -> list:
     return json.loads(raw)
 
 
-def analyze_contract(full_text: str, chunks: List[str], api_key: str = None, max_chunks: int = 8) -> Dict:
+def _retry(work):
+    """Retry bad JSON and temporary API errors."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return work()
+        except Exception as e:
+            temporary = isinstance(e, json.JSONDecodeError) or any(
+                t in str(e).lower() for t in ("429", "500", "503", "504", "quota", "overloaded", "deadline")
+            )
+            if not temporary or attempt == ATTEMPTS:
+                raise
+            time.sleep(RETRY_WAIT * attempt)
+
+
+def analyze_contract(full_text: str, chunks: List[str], api_key: str = None, max_chunks: int = MAX_CHUNKS) -> Dict:
     all_findings = []
     errors = []
+    succeeded = 0
 
-    chunks_to_analyze = [c for c in chunks[:max_chunks] if len(c.strip()) > 80]
+    eligible = [c for c in chunks if len(c.strip()) > 80]
+    chunks_to_analyze = eligible[:max_chunks]
+    if not chunks_to_analyze:
+        return {"error": "Not enough readable text to analyze."}
+    skipped = len(eligible) - len(chunks_to_analyze)
 
     for i, chunk in enumerate(chunks_to_analyze):
         prompt = (
@@ -107,8 +137,7 @@ def analyze_contract(full_text: str, chunks: List[str], api_key: str = None, max
             f"and return a JSON array of risk findings:\n\n{chunk}"
         )
         try:
-            raw = _call_llm(prompt, SYSTEM_PROMPT)
-            findings = _extract_json(raw)
+            findings = _retry(lambda: _extract_json(_call_llm(prompt, SYSTEM_PROMPT)))
             if isinstance(findings, list):
                 valid = []
                 for f in findings:
@@ -118,11 +147,15 @@ def analyze_contract(full_text: str, chunks: List[str], api_key: str = None, max
                             f["severity"] = "medium"
                         valid.append(f)
                 all_findings.extend(valid)
+                succeeded += 1
         except json.JSONDecodeError as e:
             errors.append(f"JSON parse error on chunk {i+1}: {e}")
             continue
         except ValueError as e:
-            return {"error": str(e)}
+            if "No API key" in str(e):
+                return {"error": str(e)}
+            errors.append(f"Chunk {i+1} error: {e}")
+            continue
         except Exception as e:
             err = str(e)
             if "404" in err or "not found" in err.lower():
@@ -132,11 +165,22 @@ def analyze_contract(full_text: str, chunks: List[str], api_key: str = None, max
             errors.append(f"Chunk {i+1} error: {err}")
             continue
 
+    if succeeded == 0:
+        detail = errors[0] if errors else "The AI returned no usable response."
+        return {"error": f"Analysis failed, so this contract has NOT been checked. {detail}"}
+
+    warnings = []
+    failed = len(chunks_to_analyze) - succeeded
+    if failed:
+        warnings.append(f"{failed} of {len(chunks_to_analyze)} sections could not be analyzed. Reason: {errors[-1][:200] if errors else 'unusable response'}.")
+    if skipped:
+        warnings.append(f"{skipped} sections were beyond the {max_chunks}-section limit and were not analyzed.")
+
     all_findings = _deduplicate(all_findings)
     all_findings.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}.get(x.get("severity", "low"), 2))
     summary = _generate_summary(all_findings)
 
-    return {"findings": all_findings, "summary": summary, "errors": errors}
+    return {"findings": all_findings, "summary": summary, "errors": errors, "warnings": warnings}
 
 
 def _deduplicate(findings: list) -> list:
@@ -164,7 +208,7 @@ def _generate_summary(findings: list) -> str:
         f"Be direct and practical. Mention the most serious concerns first. No legal jargon."
     )
     try:
-        return _call_llm(prompt)
+        return _retry(lambda: _call_llm(prompt))
     except Exception:
         if not findings:
             return "No significant risk clauses were detected. Always have a qualified attorney review before signing."

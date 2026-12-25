@@ -16,6 +16,7 @@ from utils.analyzer import analyze_contract
 from utils.risk_scorer import compute_risk_score, get_risk_color, get_risk_label
 from utils.history import save_analysis, get_history_index, get_analysis_detail, append_chat_message, delete_analysis
 from utils.chat import answer_question
+from utils.safe_html import esc
 
 # ─── Page config ────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -310,7 +311,7 @@ def render_navbar():
     <div class="navbar">
         <div class="wordmark">⚖️ LegalEase</div>
         <div class="nav-links">
-            <div class="nav-user">Signed in as <span>{user['name']}</span></div>
+            <div class="nav-user">Signed in as <span>{esc(user['name'])}</span></div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -358,14 +359,14 @@ def render_findings(findings):
         <div class="finding-card">
             <span class="badge badge-{sev}">{icon} {sev} risk</span>
             <div style="font-weight:600; font-size:0.96rem; color:var(--accent2); margin:0.4rem 0 0.2rem;">
-                {f.get('category','Clause')}
+                {esc(f.get('category','Clause'))}
             </div>
-            <div class="clause-text">"{f.get('clause_text','')}"</div>
+            <div class="clause-text">"{esc(f.get('clause_text',''))}"</div>
             <div style="font-size:0.92rem; line-height:1.75; margin-top:0.6rem;">
                 <span style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">What this means for you</span><br>
-                {f.get('explanation','')}
+                {esc(f.get('explanation',''))}
             </div>
-            {"<div class='tip-box'>💡 <b>Tip:</b> " + tip + "</div>" if tip else ""}
+            {"<div class='tip-box'>💡 <b>Tip:</b> " + esc(tip) + "</div>" if tip else ""}
         </div>
         """, unsafe_allow_html=True)
 
@@ -436,7 +437,7 @@ def page_analyze():
     render_navbar()
 
     st.markdown('<div class="page-title">Analyze a Contract</div>', unsafe_allow_html=True)
-    st.markdown('<div class="page-sub">Upload a PDF or TXT contract. Claude AI will identify and explain every risky clause.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="page-sub">Upload a PDF or TXT contract. AI will identify and explain every risky clause.</div>', unsafe_allow_html=True)
 
     uploaded = st.file_uploader("Drop your contract here", type=["pdf", "txt"])
 
@@ -474,7 +475,7 @@ def page_analyze():
             st.text_area("", text[:3000] + ("..." if len(text) > 3000 else ""), height=180, disabled=True)
 
         if st.button("🔍 Analyze Contract", use_container_width=False):
-            with st.spinner("🤖 Claude is reading your contract... (may take 15–30 seconds)"):
+            with st.spinner("🤖 Reading your contract... (long contracts take longer)"):
                 result = analyze_contract(text, chunks)
 
             if "error" in result:
@@ -494,6 +495,7 @@ def page_analyze():
                     summary=summary,
                     risk_score=score,
                     contract_text=text,
+                    warnings=result.get("warnings", []),
                 )
                 increment_analysis_count(st.session_state.user["email"])
 
@@ -531,8 +533,11 @@ def page_view_analysis():
         st.session_state.chat_history = detail.get("chat_history", [])
 
     # Header
-    st.markdown(f'<div class="page-title">{fname}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="page-title">{esc(fname)}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="page-sub">Analyzed on {ts} · {len(findings)} findings</div>', unsafe_allow_html=True)
+
+    for warning in detail.get("warnings", []):
+        st.warning(f"⚠️ Incomplete analysis: {warning} The risk score may be too low.")
 
     col_score, col_summary = st.columns([1, 2.8])
 
@@ -559,7 +564,7 @@ def page_view_analysis():
 
     with col_summary:
         st.markdown('<div class="section-head">Executive Summary</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="card"><p style="line-height:1.85;font-size:0.95rem;">{summary}</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><p style="line-height:1.85;font-size:0.95rem;">{esc(summary.replace(chr(42)*2,str()))}</p></div>', unsafe_allow_html=True)
 
     st.markdown("<hr class='divider'>", unsafe_allow_html=True)
 
@@ -576,12 +581,11 @@ def page_view_analysis():
     for msg in chat_history:
         role_color = "var(--accent)" if msg["role"] == "user" else "var(--safe)"
         role_label = "You" if msg["role"] == "user" else "LegalEase AI"
-        st.markdown(f"""
-        <div class="card" style="margin-bottom:0.5rem;">
-            <div style="font-size:0.75rem;color:{role_color};font-weight:700;margin-bottom:0.3rem;">{role_label}</div>
-            <div style="font-size:0.93rem;line-height:1.7;">{msg['content']}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(f'<div style="font-size:0.75rem;color:{role_color};font-weight:700;">{role_label}</div>', unsafe_allow_html=True)
+            # No unsafe_allow_html here, so HTML stays inert while Markdown renders.
+            # Images are turned into links so a contract cannot trigger a remote request.
+            st.markdown(msg["content"].replace("![", "[").replace("$", "\\$"))
 
     q = st.text_input("Ask anything about this contract...", placeholder="e.g. Can they fire me without notice?", key="chat_q")
     if st.button("Ask →", key="btn_ask") and q:
@@ -659,13 +663,13 @@ def page_history():
         with col_main:
             st.markdown(f"""
             <div class="history-item">
-                <div class="history-filename">📄 {fname}</div>
+                <div class="history-filename">📄 {esc(fname)}</div>
                 <div class="history-meta">
                     {ts} &nbsp;·&nbsp;
                     <span style="color:{color};font-weight:700;">{label} ({score}/100)</span> &nbsp;·&nbsp;
                     🔴 {hc} &nbsp; 🟡 {mc} &nbsp; 🟢 {lc}
                 </div>
-                <div style="font-size:0.83rem;color:var(--muted2);margin-top:0.4rem;line-height:1.6;">{summary_short}</div>
+                <div style="font-size:0.83rem;color:var(--muted2);margin-top:0.4rem;line-height:1.6;">{esc(summary_short.replace(chr(42)*2,str()))}</div>
             </div>
             """, unsafe_allow_html=True)
 
@@ -702,8 +706,8 @@ def page_profile():
         st.markdown(f"""
         <div class="card" style="text-align:center; padding:2rem;">
             <div style="font-size:3rem; margin-bottom:0.5rem;">👤</div>
-            <div style="font-family:'DM Serif Display',serif; font-size:1.6rem; color:var(--accent2);">{fresh.get('name','')}</div>
-            <div style="color:var(--muted); font-size:0.9rem; margin-top:0.3rem;">{fresh.get('email','')}</div>
+            <div style="font-family:'DM Serif Display',serif; font-size:1.6rem; color:var(--accent2);">{esc(fresh.get('name',''))}</div>
+            <div style="color:var(--muted); font-size:0.9rem; margin-top:0.3rem;">{esc(fresh.get('email',''))}</div>
             <div style="color:var(--muted); font-size:0.8rem; margin-top:0.2rem;">Member since {fresh.get('created_at','')[:10]}</div>
         </div>
         """, unsafe_allow_html=True)

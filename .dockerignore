@@ -1,0 +1,10 @@
+.env
+.env.*
+.git
+venv/
+.venv/
+**/__pycache__/
+**/*.pyc
+data/history/*
+data/uploads/*
+data/users/*
