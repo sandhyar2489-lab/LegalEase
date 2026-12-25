@@ -1,9 +1,9 @@
 # ⚖️ LegalEase — AI Contract Risk Analyzer
 
-> Upload any legal contract. Get instant risk analysis in plain English, powered by Claude AI.
+> Upload any legal contract. Get instant risk analysis in plain English, powered by Google Gemini.
 > Full user authentication, persistent history, and contract Q&A chat.
 
-![Python](https://img.shields.io/badge/Python-3.9+-blue) ![Streamlit](https://img.shields.io/badge/Streamlit-1.32+-red) ![Anthropic](https://img.shields.io/badge/Claude-Haiku-orange)
+![Python](https://img.shields.io/badge/Python-3.9+-blue) ![Streamlit](https://img.shields.io/badge/Streamlit-1.32+-red) ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-orange)
 
 ---
 
@@ -11,7 +11,7 @@
 
 - 🔐 **Signup / Login** — each user has their own account and private history
 - 📄 **Contract Upload** — PDF or TXT, parsed and chunked automatically
-- 🤖 **AI Analysis** — Claude identifies risky clauses by severity
+- 🤖 **AI Analysis** — Gemini identifies risky clauses by severity
 - 📊 **Risk Score** — 0–100 score with category breakdown
 - 🕘 **History Dashboard** — all past analyses saved and searchable
 - 💬 **Contract Chat** — ask follow-up questions, answers are saved too
@@ -25,20 +25,20 @@
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/yourname/legalease.git
-cd legalease
+git clone https://github.com/sandhyar2489-lab/LegalEase.git
+cd LegalEase
 pip install -r requirements.txt
 ```
 
 ### 2. Set up your API key
 
-```bash
-cp .env.example .env
-# Edit .env and add your Anthropic API key:
-# ANTHROPIC_API_KEY=sk-ant-xxxxxxxx
+Create a file named `.env` in the project folder:
+
+```
+GEMINI_API_KEY=your_key_here
 ```
 
-Get a free key at [console.anthropic.com](https://console.anthropic.com).
+Get a key at [Google AI Studio](https://aistudio.google.com/apikey). If no Gemini key is set, the app uses `ANTHROPIC_API_KEY` instead.
 
 ### 3. Run
 
@@ -61,7 +61,7 @@ legalease/
 │   ├── history.py               ← Save/load/delete analysis history
 │   ├── pdf_parser.py            ← PDF text extraction
 │   ├── chunker.py               ← Clause-aware text chunking
-│   ├── analyzer.py              ← Claude API integration
+│   ├── analyzer.py              ← LLM integration with retries
 │   ├── risk_scorer.py           ← 0–100 risk scoring
 │   └── chat.py                  ← Contract Q&A chat
 ├── data/                        ← Auto-created at runtime
@@ -70,7 +70,7 @@ legalease/
 │   └── history/<user_id>/       ← Analysis JSON records per user
 ├── sample_contracts/
 │   └── sample_nda.txt           ← Risky NDA to test immediately
-├── .env.example                 ← Copy to .env and add your API key
+├── tests/                       ← Automated tests
 ├── .streamlit/config.toml       ← Dark theme config
 ├── requirements.txt
 └── README.md
@@ -87,12 +87,12 @@ User (Browser)
 Streamlit App (app/main.py)
       │
       ├── auth.py          → users stored in data/users/users.json
-      │                       passwords hashed with SHA-256 + salt
+      │                       passwords hashed with bcrypt
       │
       ├── pdf_parser.py    → PyMuPDF extracts text from PDF
       ├── chunker.py       → splits on clause boundaries (1500 char chunks, 150 overlap)
       │
-      ├── analyzer.py      → sends chunks to Claude claude-haiku-4-5-20251001
+      ├── analyzer.py      → sends chunks to Gemini (gemini-3.5-flash-lite)
       │                       returns structured JSON findings
       │
       ├── risk_scorer.py   → high=25pts, medium=10pts, low=3pts → capped at 100
@@ -114,6 +114,15 @@ Streamlit App (app/main.py)
 | 🟢 Low | +3 per finding |
 
 Score capped at 100. ≥70 = High Risk, 40–69 = Medium, <40 = Low.
+
+---
+
+## 🧪 Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
 
 ---
 
